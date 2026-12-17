@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Incident simulator</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="page">
+    <main class="rack" id="rack">
+      <header class="unit top">
+        <h1>Incident simulator</h1>
+        <button class="key reset" data-do="reset">Reset all</button>
+        <p class="alert" id="alert" role="alert" hidden></p>
+      </header>
+    </main>
+    <aside class="log">
+      <h2>Event log</h2>
+      <ol id="log"></ol>
+    </aside>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

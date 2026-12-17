@@ -1,0 +1,40 @@
+name: incident-sim
+
+x-vm: &vm
+  build: ./vm
+  image: incident-sim-vm
+  restart: unless-stopped
+
+services:
+  # The controller finds VMs by container name: incident-sim-<name in topology.yaml>
+  vm-1:
+    <<: *vm
+    container_name: incident-sim-vm-1
+    hostname: vm-1
+    environment: { VM_NAME: vm-1 }
+    volumes: ["./topology.yaml:/etc/topology.yaml:ro"]
+    ports: ["9101:9100", "8001:8001"]
+
+  vm-2:
+    <<: *vm
+    container_name: incident-sim-vm-2
+    hostname: vm-2
+    environment: { VM_NAME: vm-2 }
+    volumes: ["./topology.yaml:/etc/topology.yaml:ro"]
+    ports: ["9102:9100", "8002:8002"]
+
+  vm-3:
+    <<: *vm
+    container_name: incident-sim-vm-3
+    hostname: vm-3
+    environment: { VM_NAME: vm-3 }
+    volumes: ["./topology.yaml:/etc/topology.yaml:ro"]
+    ports: ["9103:9100", "8003:8003"]
+
+  controller:
+    build: ./controller
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    volumes:
+      - ./topology.yaml:/etc/topology.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock  # full control of Docker on this host: internal network only

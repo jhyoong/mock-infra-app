@@ -1,0 +1,22 @@
+# VMs, apps, dependencies and preset scenarios.
+# After editing: docker compose restart
+# If you add a VM or move an app to another VM, also update its ports in docker-compose.yml.
+vms:
+  - name: vm-1
+    apps: [app-a]
+  - name: vm-2
+    apps: [app-b]
+  - name: vm-3
+    apps: [app-c]
+
+apps:
+  app-a: { role: Web app, port: 8001, depends_on: [app-b] }
+  app-b: { role: Shared API, port: 8002, depends_on: [] }
+  app-c: { role: Business app, port: 8003, depends_on: [app-b] }
+
+# Actions: stop_app, start_app, stop_vm, start_vm, freeze_vm, unfreeze_vm,
+#          degrade (latency_ms and/or error_rate in percent), restore
+scenarios:
+  shared-api-outage: [{ action: stop_app, target: app-b }]
+  vm-2-failure:      [{ action: stop_vm,  target: vm-2 }]
+  slow-shared-api:   [{ action: degrade,  target: app-b, latency_ms: 2000 }]

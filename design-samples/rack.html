@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rack – Incident simulator</title>
+<link rel="stylesheet" href="base.css"><style>
+@font-face{font-family:Barlow;font-weight:400;src:url(fonts/barlow-latin-400-normal.woff2)}
+@font-face{font-family:Barlow;font-weight:600;src:url(fonts/barlow-latin-600-normal.woff2)}
+@font-face{font-family:"Barlow Condensed";font-weight:600;src:url(fonts/barlow-condensed-latin-600-normal.woff2)}
+:root{--wall:#b4c3c2;--ink:#1d2a2c;--steel:#344246;--plate:#e3e8e6;--slot:#f6f8f7;--line:#a3b0ae;--ok:#1f9d57;--amber:#f5bd1f;--orange:#f06a1a;--red:#d1232f}
+body{background:var(--wall);color:var(--ink);font:400 16px/1.4 Barlow,sans-serif}
+.page{max-width:1400px;margin:auto;padding:24px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px}
+.rack{background:var(--steel);border-radius:6px;padding:14px 22px;display:grid;gap:10px;position:relative}
+.unit{background:var(--plate);border-radius:3px;display:grid;grid-template-columns:190px minmax(0,1fr);min-height:176px}
+.top{display:flex;align-items:center;gap:12px 24px;min-height:0;padding:14px 20px;flex-wrap:wrap}
+h1{font:600 30px/1 "Barlow Condensed";margin-right:auto}
+.key{background:var(--slot);border:1px solid var(--line);border-bottom-width:3px;border-radius:4px;padding:8px 14px;font-weight:600}
+.key:hover:enabled{background:#fff}.key:active:enabled{border-bottom-width:1px;margin-top:2px}
+.reset{background:var(--steel);color:#fff;border-color:#111d20}.reset:hover:enabled{background:#465a5f}
+:focus-visible{outline:3px solid #125fca;outline-offset:2px}
+.vm{padding:18px 20px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--line)}
+.vm h2{font:600 40px/.9 "Barlow Condensed"}
+.state{display:flex;align-items:center;gap:9px;font-weight:600}
+.led{width:16px;height:16px;border-radius:50%;background:var(--s);border:2px solid #0004;flex:none}
+[data-status=down] .led,.led[data-status=down]{border-radius:2px}
+.vm .row{display:flex;gap:8px;margin-top:auto}
+.rocker{width:66px;height:58px;border:3px solid var(--ink);border-radius:5px;background:linear-gradient(#26373b 50%,#0f1a1c 50%);color:#fff;font-weight:600;padding:0}
+.rocker[data-on=false]{background:linear-gradient(#0f1a1c 50%,#26373b 50%)}
+.vm .key{align-self:stretch;padding:6px 12px}
+.slots{padding:14px;display:grid;gap:10px}
+.app{background:var(--slot);border:1px solid var(--line);border-left:12px solid var(--s);border-radius:3px;padding:14px 18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,240px);gap:8px 28px}
+.app h3{font:600 28px/1 "Barlow Condensed"}.app h3 small{font:400 16px Barlow;margin-left:6px;color:#4b5b5d}
+.why{color:#425254;margin:2px 0 12px}
+.faders{display:grid;gap:8px;align-content:center}
+.faders label{display:grid;grid-template-columns:1fr auto;font-size:15px}.faders output{font-weight:600}
+input[type=range]{grid-column:1/-1;appearance:none;height:26px;background:linear-gradient(var(--steel),var(--steel)) center/100% 4px no-repeat;margin:0;width:100%}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:16px;height:26px;border-radius:3px;background:linear-gradient(90deg,#1d2a2c 43%,#fff 43% 57%,#1d2a2c 57%)}
+input[type=range]::-moz-range-thumb{width:16px;height:26px;border:0;border-radius:3px;background:#1d2a2c}
+.log{align-self:start;position:sticky;top:24px}
+.log h2{font:600 26px/1 "Barlow Condensed";margin-bottom:12px}
+.log ol{max-height:calc(100vh - 150px);overflow:auto}
+.log li{display:flex;gap:10px;padding:7px 0;border-top:1px solid #8fa3a2}
+.log time{font-variant-numeric:tabular-nums;color:#3a4b4d}
+.log li[data-kind=action] span{font-weight:600}
+.log li[data-status] span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--s);border:1px solid #0005;margin-right:7px}
+@media(max-width:1050px){.page{grid-template-columns:1fr;padding:12px}.log{position:static}}
+@media(max-width:760px){.rack{padding:10px}.unit:not(.top){grid-template-columns:1fr}.vm{border-right:0;border-bottom:1px solid var(--line)}.vm .row{margin-top:0}.app{grid-template-columns:1fr}}
+</style></head><body><div class="page"><main class="rack" id="rack"><header class="unit top"><h1>Incident simulator</h1><button class="key reset" data-reset>Reset all</button></header></main>
+<aside class="log"><h2>Event log</h2><ol id="log"></ol></aside></div>
+<script src="sim.js"></script><script>
+const $=id=>document.getElementById(id),rack=$('rack');
+rack.insertAdjacentHTML('beforeend',Object.entries(Sim.vms).map(([v,as])=>`<section class="unit" aria-label="${Sim.label(v)}">
+<div class="vm"><h2>${Sim.label(v)}</h2><p class="state"><span class="led" data-of="${v}"></span><span data-word="${v}"></span></p><div class="row"><button class="rocker" data-power="${v}"></button><button class="key" data-freeze="${v}"></button></div></div>
+<div class="slots">${as.map(a=>{const x=Sim.apps[a];return`<article class="app" data-of="${a}"><div><h3>${x.label}<small>${x.role}, port ${x.port}${x.deps.length?`, uses ${x.deps.map(Sim.label).join(', ')}`:''}</small></h3><p class="state" style="margin-top:8px"><span class="led"></span><span data-word="${a}"></span></p><p class="why" data-reason="${a}"></p><button class="key" data-power="${a}"></button></div>
+<div class="faders"><label>Delay<output data-latencytext="${a}"></output><input type="range" min="0" max="5000" step="250" data-latency="${a}"></label><label>Errors<output data-errorstext="${a}"></output><input type="range" min="0" max="100" step="5" data-errors="${a}"></label></div></article>`}).join('')}</div></section>`).join(''));
+Sim.start(()=>Sim.renderLog($('log')));
+</script></body></html>

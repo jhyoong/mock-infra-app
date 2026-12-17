@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Timeline – Incident simulator</title>
+<link rel="stylesheet" href="base.css"><style>
+@font-face{font-family:Schibsted;font-weight:400 900;src:url(fonts/schibsted-grotesk-latin-wght-normal.woff2)}
+:root{--bg:#33263f;--lane:#402f4f;--rule:#614c73;--ink:#f7f0fa;--soft:#cbb9d6;--ok:#58c08d;--amber:#ffd04a;--orange:#ff8a3c;--red:#ff4f64}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.4 Schibsted,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;padding:20px 28px}
+h1{font-size:24px;font-weight:700;letter-spacing:-.01em;margin-right:auto}
+.run{display:flex;gap:8px;flex-wrap:wrap}
+.btn,select{background:#55406a;border:0;border-radius:6px;padding:8px 13px;font-weight:600}
+.btn:hover:enabled,select:hover:enabled{background:#69507f}.solid{background:var(--ink);color:#2a1e35}.solid:hover:enabled{background:#fff}
+:focus-visible{outline:3px solid #9fd0ff;outline-offset:2px}
+.board{position:relative;display:grid;gap:14px;padding:0 28px}
+.group{background:var(--lane);border-radius:8px}
+.lane{display:grid;grid-template-columns:64px 490px minmax(0,1fr);min-height:88px;align-items:center}
+.lane.v{min-height:62px}.lane+.lane{border-top:1px solid var(--rule)}
+.id{grid-column:2;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 14px;padding:10px 18px 10px 0}
+
+.id h2{font-size:17px;font-weight:700}.id h3{font-size:21px;line-height:1.15;font-weight:700}.id h3{white-space:nowrap}.id h3 small{font-size:14px;font-weight:400;color:var(--soft);margin-left:6px}
+.st{color:var(--soft)}.st b{color:var(--s);font-weight:700}
+.ctl{display:flex;gap:6px}.ctl .btn,.ctl select{padding:7px 10px;font-size:14px}
+.track{position:relative;height:100%;overflow:hidden;border-left:1px solid var(--rule)}
+.seg{position:absolute;top:50%;height:4px;margin-top:-2px;background:var(--s)}
+.seg:not([data-status=healthy]){overflow:hidden;height:100%;top:0;margin:0}
+.seg[data-status=impacted]{background:repeating-linear-gradient(135deg,var(--orange) 0 9px,#b9541a 9px 18px)}
+.seg span{position:sticky;left:0;display:inline-block;padding:7px 10px;font-weight:700;color:#24172e;white-space:nowrap}
+.seg[data-status=impacted] span{background:var(--orange)}
+.cut{position:absolute;top:0;bottom:0;width:2px;background:var(--ink)}
+.axis{display:grid;grid-template-columns:554px 1fr;color:var(--soft);padding:6px 28px 0}
+.axis div{grid-column:2;display:flex;justify-content:space-between}
+#arcs{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#arcs path{fill:none;stroke:var(--s);stroke-width:4}#arcs .h{fill:var(--s);stroke:none}
+.log{padding:24px 28px;max-width:900px}.log h2{font-size:20px;margin-bottom:8px}
+#log{max-height:260px;overflow:auto}#log li{display:flex;gap:18px;padding:6px 0;border-top:1px solid var(--rule)}
+#log time{color:var(--soft);font-variant-numeric:tabular-nums}#log [data-status] span{color:var(--s)}#log [data-kind=action] span{font-weight:700}
+@media(max-width:1050px){.board{padding:0 12px}.axis{display:block;padding:6px 12px 0}.lane{grid-template-columns:52px minmax(0,1fr)}.id{grid-template-columns:1fr}.track{grid-column:1/-1;height:44px;border-left:0}.ctl{flex-wrap:wrap}header,.log{padding-inline:16px}}
+</style></head><body><header><h1 id="say" aria-live="polite"></h1><div class="run" id="run"></div></header>
+<main class="board" id="board"></main><div class="axis" aria-hidden="true"><div><span>2 min ago</span><span>90 s</span><span>60 s</span><span>30 s</span><span>Now</span></div></div>
+<section class="log"><h2>Event log</h2><ol id="log"></ol></section>
+<script src="sim.js"></script><script>
+const $=id=>document.getElementById(id),SPAN=120000;
+$('run').innerHTML=Object.entries(Sim.scenarios).map(([k,s])=>`<button class="btn" data-run="${k}">${s.label}</button>`).join('')+'<button class="btn solid" data-reset>Reset all</button>';
+const opt=(a,l)=>a.map(([v,t])=>`<option value="${v}">${t}</option>`).join('');
+$('board').innerHTML=Object.entries(Sim.vms).map(([v,as])=>`<section class="group"><div class="lane v"><div class="id"><div><h2>${Sim.label(v)}</h2><p class="st" data-of="${v}"><b data-word="${v}"></b></p></div><div class="ctl"><button class="btn" data-freeze="${v}"></button><button class="btn" data-power="${v}"></button></div></div><div class="track" data-track="${v}"></div></div>
+${as.map(a=>{const x=Sim.apps[a];return`<div class="lane" id="l-${a}"><div class="id"><div><h3>${x.label}<small>${x.role}</small></h3><p class="st" data-of="${a}"><b data-word="${a}"></b><br><span data-reason="${a}"></span></p></div><div class="ctl"><select data-latency="${a}" aria-label="Delay for ${x.label}">${opt([[0,'No delay'],[500,'500 ms'],[2000,'2 s'],[5000,'5 s']])}</select><select data-errors="${a}" aria-label="Error rate for ${x.label}">${opt([[0,'No errors'],[10,'10% errors'],[50,'50% errors'],[100,'All fail']])}</select><button class="btn" data-power="${a}"></button></div></div><div class="track" data-track="${a}"></div></div>`}).join('')}</section>`).join('')+'<svg id="arcs" aria-hidden="true"></svg>';
+const links=Object.entries(Sim.apps).flatMap(([a,x])=>x.deps.map(d=>[a,d]));
+function arcs(){const r=$('board').getBoundingClientRect(),mid=a=>{const b=$('l-'+a).getBoundingClientRect();return[b.x-r.x+50,b.y-r.y+Math.min(b.height/2,44)]};
+$('arcs').innerHTML=links.map(([a,d])=>{const[x,y1]=mid(a),y2=mid(d)[1]+(mid(a)[1]<mid(d)[1]?-9:9),b=x-30,k=14*Math.sign(y2-y1);
+return`<g data-of="${d}" data-status="${Sim.seen[d].status}"><path d="M${x} ${y1}H${b+14}Q${b} ${y1} ${b} ${y1+k}V${y2-k}Q${b} ${y2} ${b+14} ${y2}H${x-8}"/><path class="h" d="M${x-12} ${y2-8}L${x+3} ${y2}L${x-12} ${y2+8}Z"/></g>`}).join('')}
+function draw(){const now=Date.now();document.querySelectorAll('[data-track]').forEach(el=>{const n=el.dataset.track,h=Sim.history[n],pc=t=>Math.max(0,100*(1-(now-t)/SPAN));
+const segs=h.map((s,i)=>[s,h[i+1]?.t??now]).filter(([,end])=>now-end<SPAN);
+el.innerHTML=segs.map(([s,end])=>{const l=pc(s.t),w=pc(end)-l;return`<div class="seg" data-status="${s.status}" style="left:${l}%;width:${w}%">${s.status!=='healthy'&&w>9?`<span>${Sim.WORD[s.status]}</span>`:''}</div>`}).join('')
++Sim.events.filter(e=>e.kind==='action'&&e.target===n&&now-e.t<SPAN).map(e=>`<i class="cut" style="left:${Math.min(pc(e.t),99.8)}%" title="${e.text}"></i>`).join('')})}
+Sim.start(()=>{$('say').textContent=Sim.summary().join(' ');Sim.renderLog($('log'));draw();arcs()});
+setInterval(draw,250);addEventListener('resize',arcs);document.fonts.ready.then(arcs);
+</script></body></html>

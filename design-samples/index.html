@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Incident simulator – design samples</title><link rel="stylesheet" href="base.css"><style>
+body{font:16px/1.5 system-ui,sans-serif;color:#222;background:#fff;padding:32px 24px}main{max-width:1500px;margin:auto}h1{font-size:26px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:32px;margin-top:28px}
+a{color:inherit;text-decoration:none}a img{width:100%;display:block;border:1px solid #bbb}a:hover h2{text-decoration:underline}h2{font-size:21px;margin:12px 0 4px}:focus-visible{outline:3px solid #15c;outline-offset:4px}.p{max-width:70ch}
+</style></head><body><main><h1>Three directions for the incident simulator</h1><p class="p">All three are clickable and run on simulated data. Stop App B in each to compare them, then reset.</p><div class="g">
+<a href="rack.html"><img src="shots/rack.png" alt="Rack design during a shared API outage"><h2>Rack</h2><p>Chosen direction. VMs are servers you switch off, with every app control visible at once.</p></a>
+<a href="map.html"><img src="shots/map.png" alt="Map design during a shared API outage"><h2>Map</h2><p>A sentence says what is wrong, and a large diagram shows how it spread. Click an item to control it.</p></a>
+<a href="timeline.html"><img src="shots/timeline.png" alt="Timeline design during a shared API outage"><h2>Timeline</h2><p>Each VM and app has a live track, so you can see what failed first and what followed.</p></a></div></main></body></html>

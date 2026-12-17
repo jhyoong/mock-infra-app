@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Map – Incident simulator</title>
+<link rel="stylesheet" href="base.css"><style>
+@font-face{font-family:Overpass;font-weight:100 900;src:url(fonts/overpass-latin-wght-normal.woff2)}
+:root{--ink:#14264a;--soft:#52617f;--bg:#fff;--pane:#e9eef8;--line:#b9c5dd;--sel:#1f55d6;--ok:#23915a;--amber:#ffc72b;--orange:#f5781f;--red:#c91f37}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.45 Overpass,sans-serif}
+.page{min-height:calc(100vh - 64px);display:grid;grid-template-columns:minmax(0,1fr) 350px}
+main{padding:30px 40px;display:flex;flex-direction:column}
+.say{min-height:2.3em;font-size:clamp(30px,3.6vw,54px);line-height:1.12;font-weight:750;letter-spacing:-.02em}
+.say span{display:block}
+.run{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 26px}
+.btn{border:2px solid var(--ink);background:#fff;border-radius:99px;padding:8px 18px 6px;font-weight:650}
+.btn:hover:enabled{background:var(--pane)}.solid{background:var(--ink);color:#fff}.solid:hover:enabled{background:#2a437a}
+:focus-visible{outline:3px solid var(--sel);outline-offset:3px}
+.map{position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:100px;min-height:460px}
+.tier{display:flex;justify-content:space-around;gap:40px;position:relative}
+.vm{border:3px solid var(--line);border-radius:24px;padding:12px;width:min(100%,350px);background:#fff}
+.vm[data-status=down]{border-color:var(--red)}
+.pick{display:block;width:100%;text-align:left;border:0;background:none;border-radius:14px;padding:8px 14px}
+.vmhead{display:flex;justify-content:space-between;font-weight:650;padding-block:8px 6px;border-radius:14px}
+.vmhead:hover{background:var(--pane)}
+.app{background:var(--s);padding:18px 20px 14px;min-height:126px;color:#fff;transition:background .35s}
+.app+.app{margin-top:8px}
+.app[data-status=degraded],.app[data-status=impacted]{color:#1d1300}
+.app b{display:block;font-size:34px;line-height:1;font-weight:800;letter-spacing:-.02em}
+.app em{font-style:normal;font-weight:700;font-size:20px;display:block;margin-top:10px}.app i{font-style:normal;display:block}
+[aria-pressed=true]{outline:4px solid var(--sel);outline-offset:3px}
+svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+svg path{fill:none;stroke:var(--s);stroke-width:9;transition:stroke .35s}
+svg .flow{stroke:#fff;stroke-width:3;stroke-dasharray:3 17;stroke-linecap:round;opacity:0}
+svg g:not([data-status=healthy]) .flow{opacity:1;animation:f .8s linear infinite}
+@keyframes f{to{stroke-dashoffset:-20}}
+svg polygon{fill:var(--s)}
+.legend{display:flex;gap:6px 20px;flex-wrap:wrap;margin-top:26px;color:var(--soft)}
+.legend li::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;background:var(--s);margin-right:7px;vertical-align:-1px}
+aside{background:var(--pane);padding:30px 26px;display:flex;flex-direction:column;gap:30px}
+aside h2{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.meta{color:var(--soft);margin:2px 0 14px}.now{font-weight:700;font-size:19px}
+.acts{display:flex;gap:8px;margin:16px 0}
+.field{display:grid;grid-template-columns:1fr auto;margin-top:12px;font-weight:600}.field input{grid-column:1/-1;width:100%;accent-color:var(--ink);height:26px;margin:0}
+h3{font-size:20px;font-weight:750;margin-bottom:8px}
+#log{max-height:42vh;overflow:auto}#log li{display:grid;grid-template-columns:76px 1fr;padding:7px 0 5px;border-top:1px solid var(--line)}
+#log .empty{display:block}#log time{color:var(--soft);font-variant-numeric:tabular-nums}#log [data-kind=action] span{font-weight:700}
+#log [data-status] span{border-left:6px solid var(--s);padding-left:9px}#log [data-kind=action] span{padding-left:15px}
+@media(max-width:1000px){.page{grid-template-columns:1fr}main{padding:22px 16px}.map{gap:80px;min-height:0}.tier{gap:12px}.app{padding:14px 12px}.app b{font-size:26px}.app i{font-size:14px}.vm{padding:9px}}
+</style></head><body><div class="page"><main><h1 class="say" id="say" aria-live="polite"></h1><div class="run" id="run"></div><div class="map" id="map"></div>
+<ul class="legend"><li data-status="healthy">Healthy</li><li data-status="degraded">Degraded: slow or returning errors</li><li data-status="impacted">Impacted: up, but something it needs is down</li><li data-status="down">Down</li></ul></main>
+<aside><section id="panel" aria-label="Selected item"></section><section><h3>Event log</h3><ol id="log"></ol></section></aside></div>
+<script src="sim.js"></script><script>
+const $=id=>document.getElementById(id);let sel='app-b';
+$('run').innerHTML=Object.entries(Sim.scenarios).map(([k,s])=>`<button class="btn" data-run="${k}">${s.label}</button>`).join('')+'<button class="btn solid" data-reset>Reset all</button>';
+const depth=a=>Sim.apps[a].deps.length?1+Math.max(...Sim.apps[a].deps.map(depth)):0,tiers=[];
+for(const v in Sim.vms)(tiers[Math.max(...Sim.vms[v].map(depth))]??=[]).push(v);
+const links=Object.entries(Sim.apps).flatMap(([a,x])=>x.deps.map(d=>[a,d]));
+$('map').innerHTML='<svg id="svg" aria-hidden="true"></svg>'+tiers.map(t=>`<div class="tier">${t.map(v=>`<section class="vm" data-of="${v}"><button class="pick vmhead" data-pick="${v}"><span>${Sim.label(v)}</span><span data-word="${v}"></span></button>${Sim.vms[v].map(a=>`<button class="pick app" id="n-${a}" data-of="${a}" data-pick="${a}"><b>${Sim.label(a)}</b><i>${Sim.apps[a].role}</i><em data-word="${a}"></em><i data-reason="${a}"></i></button>`).join('')}</section>`).join('')}</div>`).join('');
+function panel(){const vm=Sim.isVm(sel),x=Sim.apps[sel];
+$('panel').innerHTML=`<h2>${Sim.label(sel)}</h2><p class="meta">${vm?'Hosts '+Sim.vms[sel].map(Sim.label).join(', '):`${x.role} on ${Sim.label(Sim.hostOf(sel))}, port ${x.port}`}</p><p class="now" data-word="${sel}"></p><p data-reason="${sel}"></p><div class="acts"><button class="btn solid" data-power="${sel}"></button>${vm?`<button class="btn" data-freeze="${sel}"></button>`:''}</div>${vm?'':`<label class="field">Delay<output data-latencytext="${sel}"></output><input type="range" min="0" max="5000" step="250" data-latency="${sel}"></label><label class="field">Errors<output data-errorstext="${sel}"></output><input type="range" min="0" max="100" step="5" data-errors="${sel}"></label>`}`;
+document.querySelectorAll('[data-pick]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.pick===sel))}
+function lines(){const r=$('map').getBoundingClientRect(),n={};
+$('svg').innerHTML=links.map(([a,d])=>{const p=$('n-'+a).closest('.vm').getBoundingClientRect(),q=$('n-'+d).closest('.vm').getBoundingClientRect(),sib=links.filter(l=>l[1]===d),i=sib.findIndex(l=>l[0]===a);
+const x1=p.x-r.x+p.width/2,y1=p.y-r.y,x2=q.x-r.x+q.width*(i+1)/(sib.length+1),y2=q.bottom-r.y+18,m=(y1+y2)/2,k=Math.min(26,Math.abs(x2-x1)/2,(y1-y2)/2),s=Math.sign(x2-x1);
+const up=`M${x1} ${y1}V${m+k}Q${x1} ${m} ${x1+s*k} ${m}H${x2-s*k}Q${x2} ${m} ${x2} ${m-k}V${y2}`,dn=`M${x2} ${y2}V${m-k}Q${x2} ${m} ${x2-s*k} ${m}H${x1+s*k}Q${x1} ${m} ${x1} ${m+k}V${y1}`;
+return`<g data-of="${d}" data-status="${Sim.seen[d].status}"><path d="${up}"/><path class="flow" d="${dn}"/><polygon points="${x2-15},${y2+3} ${x2+15},${y2+3} ${x2},${y2-16}"/></g>`}).join('')}
+panel();document.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(b){sel=b.dataset.pick;panel();tick()}});
+let tick=()=>{};
+Sim.start(()=>{const s=Sim.summary();$('say').innerHTML=s.map(t=>`<span>${t}</span>`).join('');Sim.renderLog($('log'));lines()});
+tick=()=>Sim.refresh();addEventListener('resize',lines);document.fonts.ready.then(lines);
+</script></body></html>
